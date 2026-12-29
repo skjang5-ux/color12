@@ -625,8 +625,8 @@ document.addEventListener('focusout',e=>{const t=e.target,{tx,term}=t.dataset||{
  save();setTimeout(()=>{if(D.tab==='설정'&&!document.activeElement?.closest('.paper.edit'))repaint()})});
 
 // 글씨 크기
-let picked=null;
-const pct=v=>Math.round((v||1)*100)+'%';
+var picked=null;
+function pct(v){return Math.round((v||1)*100)+'%'}
 function sizeBar(){const n=FORM[D.setForm];if(picked?.n!==n)picked=null;
  return`<div id="fsbar" class="box no"><b>서식 전체 글씨</b> <button class="btn" data-fz="all-">가 −</button><span>${pct(D.fsAll?.[n])}</span> <button class="btn" data-fz="all+">가 +</button> &nbsp; <b>선택한 칸</b> <button class="btn" data-fz="one-">가 −</button><span id="one">${picked?pct(D.fs?.[n]?.[picked.k]):'칸을 누르세요'}</span> <button class="btn" data-fz="one+">가 +</button> <button class="btn" data-fz="reset">이 서식 글씨 원래대로</button></div>`}
 function mark(){$('#fsbar')&&($('#fsbar').outerHTML=sizeBar());if(picked)document.querySelectorAll(`.paper.edit [data-fsk="${picked.k}"]`).forEach(x=>x.classList.add('sel'))}
