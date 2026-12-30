@@ -357,13 +357,17 @@ function inputs(){LINK={};SET=new Set();const s=S(),d=JSON.parse(JSON.stringify(
  table('견적품목DB',D.items,[...'BCDEFG']);table('발주품목DB',D.parts,[...'BCDEF']);
  const b=bath(),total=sum(b);
  for(let r=9;r<=37;r++){['C','E','F'].forEach(c=>set('견적상세',c+r,null));set('견적상세','G'+r,r===9?total:null);set('견적간편','F'+r,r===9?total:null)}
- if(s.total.length>15)warn.push('종합 항목이 15칸을 넘어 일부가 빠졌습니다');
+ 
  for(let i=0;i<15;i++){const x=s.total[i];['name','zone','spec','qty','amt','note'].forEach((k,j)=>LINK['견적종합!'+'BCDEGH'[j]+(9+i)]=v=>{if(v===''&&!s.total[i])return;while(s.total.length<=i)s.total.push({name:'',zone:'',spec:'',qty:1,amt:'',note:''});s.total[i][k]=v});['name','zone','spec','qty','amt','note'].forEach((k,j)=>set('견적종합','BCDEGH'[j]+(9+i),x?(k==='qty'||k==='amt'?num(x[k]):x[k]):null))}
  for(let i=0;i<13;i++){const x=s.total[i],l=x?linesOf(x):[];for(let j=0;j<3;j++){const r=35+j+5*i,o=l[j];
   [['C','name'],['D','spec'],['F','qty'],['H','amt'],['I','note']].forEach(([c,k])=>{set('세부내역',c+r,k==='qty'||k==='amt'?num(o?.[k]):o?.[k]);if(x)LINK['세부내역!'+c+r]=v=>{(x.lines=x.lines||linesOf(x))[j][k]=v}});
   if(x)LINK['세부내역!B'+r]=v=>{(x.lines=x.lines||linesOf(x))[j].g=v}}}
+ // 종합 15칸·세부 14칸을 넘어도 합계가 맞도록 직접 계산
+ {const all=sum(s.total),g={};used(s).forEach(t=>linesOf(t).forEach(l=>g[l.g]=(g[l.g]||0)+n(l.amt)));
+  if(s.total.length>15){set('견적종합','G24',all);set('견적종합','E7',`합계금액 (VAT 미포함)   ₩ ${W(all)} 원`)}
+  set('세부내역','H30',all);set('세부내역','H109',all);set('세부내역','A11','');['재료비','노무비','경비'].forEach((v,i)=>set('세부내역','C'+(113+i),g[v]||0));const whole=used(s).reduce((x,t)=>x+n(t.amt)-linesOf(t).reduce((y,l)=>y+n(l.amt),0),0);set('세부내역','C116',whole);set('세부내역','C117',all-whole-['재료비','노무비','경비'].reduce((x,v)=>x+(g[v]||0),0))}
  // 14번 '기타': 14번째 이후 항목
- const etc=s.total.slice(13);if(etc.length>3)warn.push('세부내역 기타 칸은 3줄이라 일부 항목명이 빠집니다');
+ const etc=s.total.slice(13);
  for(let i=0;i<3;i++){const x=etc[i],r=100+i;set('세부내역','C'+r,x?.name);set('세부내역','F'+r,x?num(x.qty)||1:null);set('세부내역','H'+r,x?num(x.amt):null)}
  // 줄 이름은 항상 표시 (14번 '기타'에 항목이 있으면 그대로)
  for(let i=0;i<(s.total.length>13?13:14);i++)['재료비','노무비','경비'].forEach((v,j)=>set('세부내역','B'+(35+j+5*i),s.total[i]?linesOf(s.total[i])[j].g||v:v));
@@ -386,15 +390,16 @@ const L=c=>String.fromCharCode(65+c);
 function build(name){const pages=TPL[name].pages;
  if(name==='계약서'){const[a,b]=pages.map(p=>[...p]),at=b.findIndex(r=>r[1][0]&&r[1][0][0]>=33);
   if(at>=0){const end=b.findIndex((r,i)=>i>at&&r[1][0]&&r[1][0][0]>=34);a.push(...b.splice(at,end-at))}
-  return[a.map(r=>[r[0]*.8,r[1]]),b.map(r=>[r[0]*.8,r[1]])]}if(!['견적상세','견적간편','발주서','세부내역'].includes(name))return pages;
+  return[a.map(r=>[r[0]*.8,r[1]]),b.map(r=>[r[0]*.8,r[1]])]}if(!['견적상세','견적간편','견적종합','발주서','세부내역'].includes(name))return pages;
  let n=0;const all=pages.map(p=>p.map(row=>({row,n:n=row[1][0]?row[1][0][0]+1:n+1})));
- if(name==='세부내역'){const len=S().total.length;const move=all[1].filter(o=>o.n>=64&&o.n<=68);all[0].push(...move);all[1]=all[1].filter(o=>!move.includes(o));const has=k=>{const t=S().total[k];return !!t&&!!(t.name||+t.amt)};const out=all.map(p=>p.filter(({n})=>{const k=n>=14&&n<=27?n-14:n>=34&&n<=103?Math.floor((n-34)/5):-1;return k<0||(k<13?has(k):len>13)}).map(o=>[o.row[0]*.81,o.row[1]]));return len<=5?[out.flat()]:out}
+ if(name==='세부내역')return detail(all.flat());
+ if(name==='견적종합')return total(all.flat());
  const flat=all.flat(),end=name==='발주서'?39:37,head=flat.filter(o=>o.n<9).map(o=>o.row),foot=flat.filter(o=>o.n>end).map(o=>o.row),
   tr=[9,10].map(i=>flat.find(o=>o.n===i).row),first=tr[0][1];
  const cell=(i,c,key,text,rs=1)=>{const t=tr[i%2][1].find(z=>z[1]===c)||first.find(z=>z[1]===c);const st=c===1&&name!=='발주서'?first.find(z=>z[1]===1):t;return{col:c,key,text:text??'',rs,cs:st[3],css:name==='발주서'?st[4].replace(/border-top:2px solid #B79B6E/g,'border-top:1px solid #D8DEE5'):st[4],wrap:st[6]}};
  const body=[],line=cells=>body.push([tr[body.length%2][0],cells]),money=v=>v===''||v==null?'':W(v);
  if(name==='발주서'){const all_=orderRows(),o=[...new Set(all_.map(r=>r.cat))].flatMap(c=>all_.filter(r=>r.cat===c));
-  for(let i=0;i<Math.max(o.length,30);i++){const r=o[i],k=r?'o'+r.i+':':'p'+i+':',same=r&&r.cat,firstOfCat=!same||o[i-1]?.cat!==r.cat,c=[cell(i,0,null,r?i+1:'')];
+  for(let i=0;i<Math.max(o.length,1);i++){const r=o[i],k=r?'o'+r.i+':':'p'+i+':',same=r&&r.cat,firstOfCat=!same||o[i-1]?.cat!==r.cat,c=[cell(i,0,null,r?i+1:'')];
    if(firstOfCat)c.push(cell(i,1,k+'cat',r?.cat,same?o.filter(q=>q.cat===r.cat).length:1));
    c.push(cell(i,2,k+'name',r?.name),cell(i,3,k+'model',r?.model),cell(i,4,k+'qty',r?.qty),cell(i,5,k+'note',r?.note));line(c)}}
  else{const b=bath(),wide=name==='견적상세';let num=0;
@@ -404,10 +409,30 @@ function build(name){const pages=TPL[name].pages;
    else{if(sumCell!==null)c.push(sumCell);c.push(cell(body.length,6,k+'spec',r?.spec))}line(c)};
   zones().forEach((z,zi)=>{const a=b.map((r,i)=>({...r,i})).filter(r=>r.zone===z);
    a.forEach((r,j)=>item(r,j,j?null:cell(body.length,1,'z'+zi,z,a.length),j?null:cell(body.length,5,null,money(sum(a)),a.length)))});
-  while(body.length<27)item(null,0,cell(body.length,1,null,''),cell(body.length,5,null,''))}
+  while(body.length<1)item(null,0,cell(body.length,1,null,''),cell(body.length,5,null,''))}
  if(name==='발주서'){foot.forEach((row,i)=>foot[i]=[row[0],row[1].map(c=>{const d=[...c];d[4]+='border-top:1px solid #c9d2de;';return d})]);
   foot.unshift([18,[{key:null,text:'',rs:1,cs:6,css:'border:0;font:1px sans-serif;',wrap:0}]])}
  return[[...head,...body,...foot]]}
+// 입력한 만큼만 줄·칸 만들기
+const used=s=>s.total.filter(t=>t&&(t.name||+t.amt));
+const clone=(tc,key,v,rs)=>({col:tc[1],key,text:typeof v==='number'?show(v,tc[5]==='General'?'#,##0':tc[5]):v??'',rs:rs??tc[2],cs:tc[3],css:tc[4],wrap:tc[6]});
+const fill=(o,vals)=>[o.row[0],o.row[1].map(c=>{const v=vals[c[1]];return v?clone(c,v[0],v[1],v[2]):clone(c,null,'')})];
+function total(flat){const s=S(),at=n=>flat.find(o=>o.n===n),list=s.total.length?s.total:[null];
+ const body=list.map((t,i)=>{const k=f=>t?`t${i}:${f}`:`q${i}:${f}`,has=t&&(t.name||+t.amt);return fill(at(i%2?10:9),{0:[null,has?i+1:''],1:[k('name'),t?.name],2:[k('zone'),t?.zone],3:[k('spec'),t?.spec],4:[k('qty'),t?.qty],6:[k('amt'),t&&t.amt!==''&&t.amt!=null?W(t.amt):''],7:[k('note'),t?.note]})});
+ return[[...flat.filter(o=>o.n<9).map(o=>o.row),...body,...flat.filter(o=>o.n>23).map(o=>o.row)]]}
+function detail(flat){const s=S(),all=sum(s.total),list=used(s),at=n=>flat.find(o=>o.n===n),rows=(a,z)=>flat.filter(o=>o.n>=a&&o.n<=z).map(o=>o.row),
+  max=Math.max(0,...list.map(t=>n(t.amt))),pct=v=>all?(v/all*100).toFixed(1)+'%':'',num=i=>String(i+1).padStart(2,'0'),thin=r=>[r[0]*.81,r[1]];
+ const summary=list.map((t,i)=>{const a=n(t.amt),j=s.total.indexOf(t);return fill(at(i%2?15:14),{0:[null,num(i)],1:[`t${j}:name`,t.name],3:[`t${j}:zone`,t.zone],7:[null,W(a)],8:[null,pct(a)+'  '+'■'.repeat(Math.max(1,Math.round(max?a/max*7:0)))]})});
+ const blocks=list.map((t,i)=>{const j=s.total.indexOf(t),ls=linesOf(t),a=n(t.amt),rest=a-ls.reduce((x,l)=>x+n(l.amt),0),q=+t.qty||1,T=at(34).row[1];
+  const first=fill(at(34),{0:[null,num(i)+'\n'+(t.name||''),5],1:[null,'일괄'],2:[null,t.zone||t.name],3:[`t${j}:spec`,t.spec],4:[null,'식'],5:[`t${j}:qty`,q],6:[null,rest?W(rest/q):''],7:[null,rest?W(rest):''],8:[`t${j}:note`,t.note]});
+  const mid=[0,1,2].map(k=>{const l=ls[k],c=f=>`s${j}:${k}:${f}`,m=n(l.amt),lq=n(l.qty);return fill(at(35+k),{1:[c('g'),l.g],2:[c('name'),l.name],3:[c('spec'),l.spec],5:[c('qty'),l.qty],6:[null,m&&lq?W(m/lq):''],7:[c('amt'),l.amt===''||l.amt==null?'':W(m)],8:[c('note'),l.note]})});
+  const last=fill(at(38),{1:[null,`소    계   (전체 공사금액의 ${pct(a)})`],7:[null,W(a)],8:[null,rest<0?'⚠ 항목 합계가 견적 금액 초과':'✓ 견적서(종합)와 일치']});
+  return[first,...mid,last]});
+ const head=rows(1,13),mid=rows(30,33),foot=rows(104,999),p1=[...head,...summary,...mid,...blocks.slice(0,7).flat()];
+ if(blocks.length<=7)return[[...p1,...foot].map(thin)];
+ // 1쪽은 07번까지, 나머지는 2쪽에 모두: 넘치면 2쪽 줄 높이만 줄임
+ let p2=[...blocks.slice(7).flat(),...foot];const H=a=>a.reduce((t,r)=>t+r[0],0),k=Math.min(1,H(p1)/H(p2));p2=p2.map(r=>[r[0]*k,r[1]]);
+ return[p1.map(thin),p2.map(thin)]}
 const sized=(name,k,css)=>{const z=(D.fsAll?.[name]||1)*(D.fs?.[name]?.[k]||1);return z===1?css:css.replace(/([\d.]+)px (?=')/,(m,p)=>(p*z).toFixed(1)+'px ')};
 function sheet(name){const{d,warn}=inputs(),hf=HyperFormula.HyperFormula.buildFromSheets(d,{licenseKey:'gpl-v3',useArrayArithmetic:true,useColumnIndex:false}),id=hf.getSheetId(name),t=TPL[name],width=t.cols.reduce((a,b)=>a+b,0);
  const val=(r,c)=>hf.getCellValue({sheet:id,row:r,col:c});
@@ -519,7 +544,7 @@ const V={
 '견적서(간편)':()=>doc(),
 '견적서(종합)':()=>{const p=P()+'.total',t=S().total;return box(table(['공사명','구간','규격·자재','수량','공급액','비고',''],t.map((r,i)=>[...['name','zone','spec','qty','amt','note'].map(k=>inp(`${p}.${i}.${k}`,k==='amt'||k==='qty'?'number':'text')),del(p,i)]))+add(p))+
  quote(sum(t),table(['번호','공사명','구간','규격·자재','수량','공급액','비고'],t.map((r,i)=>[i+1,h(r.name),h(r.zone),h(r.spec),r.qty,W(r.amt),h(r.note)])))},
-'세부내역':()=>{const t=S().total.slice(0,13);return box('<h3>공종별 재료비·노무비·경비</h3><p>구분을 고르고 내용을 직접 적으세요. 공종 금액에서 적은 금액을 뺀 나머지가 일괄로 나옵니다. 공종은 견적서(종합)에서 추가합니다.</p>'+t.map((r,i)=>{r.lines=r.lines||linesOf(r);const rest=n(r.amt)-r.lines.reduce((a,l)=>a+n(l.amt),0);
+'세부내역':()=>{const t=S().total;return box('<h3>공종별 재료비·노무비·경비</h3><p>구분을 고르고 내용을 직접 적으세요. 공종 금액에서 적은 금액을 뺀 나머지가 일괄로 나옵니다. 공종은 견적서(종합)에서 추가합니다.</p>'+t.map((r,i)=>{r.lines=r.lines||linesOf(r);const rest=n(r.amt)-r.lines.reduce((a,l)=>a+n(l.amt),0);
   return`<p><b>${i+1}. ${h(r.name)}</b> · 공종 금액 ${W(r.amt)}원 · 일괄 ${W(rest)}원${rest<0&&n(r.amt)>0?' <span style="color:#b91c1c">⚠ 공종 금액을 넘었습니다</span>':''}</p>`+table(['구분','품명','규격 / 자재','수량','금액','비고'],r.lines.map((l,j)=>{const k=`${P()}.total.${i}.lines.${j}.`;return[sel(k+'g',['재료비','노무비','경비']),inp(k+'name','text',l.name),inp(k+'spec','text',l.spec),inp(k+'qty','number',l.qty),inp(k+'amt','number',l.amt),inp(k+'note','text',l.note)]}))}).join(''))+
  doc('세 부 내 역 서',...[t.slice(0,Math.ceil(t.length/2)),t.slice(Math.ceil(t.length/2))].map((u,k)=>(k?'':head()+tot(sum(t)))+table(['공종','구분','품명·규격','금액'],u.flatMap(r=>[['일괄',n(r.amt)-n(r.mat)-n(r.lab)-n(r.exp)],['재료비',r.mat],['노무비',r.lab],['경비',r.exp],['소계',r.amt]].map(([k,a],j)=>[j?'':h(r.name),k,j?'':h(r.spec),W(a)])))))},
 '공사안내문':()=>{const d=days();return doc('공 사 안 내 문',`<h3>${h(S().unit)} ${h(S().work)} 공사 안내</h3><p>${h(period())} · ${h(S().time)}</p>`+table(['날짜','작업 내용','소음 안내'],d.map((x,i)=>[md(x),d.length===1?'철거·시공 및 마감':!i?'철거 및 타일 작업':i===d.length-1?'욕실 용품 설치 및 마감':'타일·방수 등 시공',!i?'철거·타일 절단 소음이 있습니다':i===d.length-1?'비교적 조용한 마감 작업':'작업 소음이 있을 수 있습니다']))+`<p class="pre">${h(D.greet.replace('{unit}',S().unit).replace('{work}',S().work))}</p><p><b>${h(D.co.name)}</b> · 담당 ${h(D.co.boss)} · ${h(D.co.tel)}</p>`)},
@@ -559,7 +584,7 @@ let before='';
 const toValue=t=>{t=t.replace(/\n$/,'');if(!t.trim())return'';const m=t.trim().match(/^₩?\s*(-?(\d{1,3}(,\d{3})+|[1-9]\d*|0))\s*원?$/);return m?+m[1].replace(/,/g,''):"'"+t};
 document.addEventListener('focusin',e=>{if(e.target.dataset.cell)before=e.target.innerText});
 document.addEventListener('focusout',e=>{const c=e.target.dataset.cell;if(!c||e.target.innerText===before)return;
- const n=FORM[formTab()],s=S();let v=toValue(e.target.innerText);const link=c[0]==='z'?v=>renameZone(+c.slice(1),v):/^[inop]\d+:/.test(c)?v=>formRow(c,v):LINK[n+'!'+c];
+ const n=FORM[formTab()],s=S();let v=toValue(e.target.innerText);const link=c[0]==='z'?v=>renameZone(+c.slice(1),v):/^[inopqts]\d+:/.test(c)?v=>formRow(c,v):LINK[n+'!'+c];
  if(link){link(typeof v==='string'?v.replace(/^'/,''):v);if(s.ov?.[n])delete s.ov[n][c]}else((s.ov=s.ov||{})[n]=s.ov[n]||{})[c]=v;save();
  setTimeout(()=>{const next=document.activeElement?.dataset?.cell,y=scrollY;if(D.tab==='설정'){repaint();if(next)$(`[data-cell="${next}"]`)?.focus();return}const t=document.createElement('div');t.innerHTML=V[D.tab]();['.box.no','.paper'].forEach(q=>{if($('main '+q))$('main '+q).innerHTML=t.querySelector(q).innerHTML});fit();scrollTo(0,y);
   if(next){const el=$(`[data-cell="${next}"]`);el?.focus()}})});
@@ -574,6 +599,9 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset.txt===undefi
 document.addEventListener('click',e=>{if(e.target.id==='txr'&&confirm('서식 문구를 모두 원래대로 되돌릴까요?')){delete D.txt;save();draw()}});
 
 function formRow(c,v){const[id,k]=c.split(':'),i=+id.slice(1),x=S();
+ if(id[0]==='t'){const t=x.total[i];t[k]=k==='amt'||k==='qty'?(v===''?'':Number(String(v).replace(/,/g,''))||0):v;return}
+ if(id[0]==='s'){const[,j,f]=c.split(':'),t=x.total[i];t.lines=t.lines||linesOf(t);t.lines[j][f]=f==='amt'||f==='qty'?(v===''?'':Number(String(v).replace(/,/g,''))||0):v;return}
+ if(id[0]==='q'){if(v==='')return;x.total.push({name:'',zone:'',spec:'',qty:1,amt:'',note:'',[k]:k==='amt'||k==='qty'?Number(String(v).replace(/,/g,''))||0:v});return}
  if(id[0]==='o'){const q=x.order[i];q[k]=v;if(k==='name'){delete q.cat;delete q.model;delete q.note}return}
  if(id[0]==='p'){if(v!=='')x.order.push({name:'',qty:'',[k]:v});return}
  let o=x.bath[i];if(id[0]==='n'){if(v==='')return;const z=zones();o={zone:x.bath.at(-1)?.zone||z[0]||'거실 욕실',name:''};x.bath.push(o)}
