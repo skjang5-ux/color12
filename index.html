@@ -353,6 +353,11 @@ function inputs(){LINK={};SET=new Set();const s=S(),d=JSON.parse(JSON.stringify(
  set(I,'C18',amount());set(I,'C19',+D.vat);set(I,'C20',+s.dep);set(I,'C21',D.as_);
  ['name','boss','tel','biz','bank','holder'].forEach((k,i)=>set(I,'C'+(23+i),D.co[k]));
  if(!(s.start&&s.end)&&s.period)set(I,'C14',s.period);
+ if(s.start&&s.end){const L=days(),N=L.length,serial=x=>Math.floor(x.getTime()/864e5)+25569;
+  if(N){set(I,'C11',serial(L[0]));set(I,'C12',serial(L[N-1]))}
+  set(I,'C13',badDate()?'날짜 확인':N||'');set(I,'C14',badDate()?'날짜를 확인하세요':period());
+  for(let i=0;i<6;i++){const r=12+i;set('안내문','A'+r,i<N?`${md(L[i])} (${i+1}일차)`:'');
+   if(i===5&&N>6){set('안내문','A'+r,`${md(L[5])} ~ ${md(L[N-1])} (6~${N}일차)`);set('안내문','B'+r,'시공 및 욕실 용품 설치 마감');set('안내문','C'+r,'작업 소음이 발생할 수 있습니다.\n양해를 부탁드립니다.')}}}
  const table=(n,list,cols)=>{for(let r=5;r<=193;r++)cols.forEach((c,j)=>set(n,c+r,r-5<list.length?(j===3&&n==='견적품목DB'||j===5?num(list[r-5][j]):list[r-5][j]):null))};
  table('견적품목DB',D.items,[...'BCDEFG']);table('발주품목DB',D.parts,[...'BCDEF']);
  const b=bath(),total=sum(b);
@@ -496,7 +501,7 @@ const zones=()=>{const s=S();s.zones=s.zones||(s.bath.length?[...new Set(s.bath.
 const renameZone=(i,v)=>{const z=zones(),old=z[i];v=v.trim();if(!v||v===old)return;if(z.includes(v)){alert('같은 이름의 구간이 있습니다');return}z[i]=v;S().bath.forEach(r=>{if(r.zone===old)r.zone=v})};
 function orderRows(){const b=bath();return S().order.map((o,i)=>{const x=D.parts.find(q=>q[1]===o.name)||[],re=x[4]&&RegExp('^'+x[4].replace(/[.+?()[\]]/g,'\\$&').replace(/\*/g,'.*')+'$'),auto=re?b.filter(r=>re.test(r.name)).reduce((t,r)=>t+n(r.qty),0):0;return{i,cat:o.cat??x[0]??'',name:o.name||'',model:o.model??x[2]??'',note:o.note??x[3]??'',qty:o.qty!==''&&o.qty!=null?o.qty:auto||''}}).filter(r=>r.name||r.cat||r.model||r.note||r.qty)}
 if(!D.ratioV){D.ratioV=1;D.sites.forEach(x=>x.total.forEach(t=>{if(+t.mat===1000000&&+t.lab===1200000&&+t.exp===400000){delete t.mat;delete t.lab;delete t.exp}}))}
-D.sites.forEach(cleanOv);
+D.sites.forEach(cleanOv);if(+D.vat>=1)D.vat=+D.vat/100;D.sites.forEach(x=>{if(+x.dep>=1)x.dep=+x.dep/100});
 const $=q=>document.querySelector(q),S=()=>D.sites[D.cur],n=x=>+x||0,W=x=>Math.round(n(x)).toLocaleString(),
  h=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const TABS='홈,현장 입력,견적서(상세),견적서(간편),견적서(종합),세부내역,공사안내문,시공계약서,자재발주서,견적서 품목,자재 발주 품목,거래처,설정'.split(',');
@@ -505,8 +510,9 @@ const bath=()=>S().bath.map(r=>{const i=item(r.name),q=r.qty??(i[5]||1),p=r.pric
 const sum=a=>a.reduce((t,r)=>t+n(r.amt),0);
 const amount=()=>S().src==='bath'?sum(bath()):S().src==='total'?sum(S().total):n(S().direct);
 const md=d=>d?new Date(d).getMonth()+1+'월 '+new Date(d).getDate()+'일':'';
-const days=()=>{const s=S(),a=[];if(s.start&&s.end)for(let t=Date.parse(s.start);t<=Date.parse(s.end)&&a.length<31;t+=864e5)a.push(new Date(t));return a};
-const period=()=>days().length?`${S().start.slice(0,4)}년 ${md(S().start)} ~ ${md(S().end)} (총 ${days().length}일)`:S().period||'';
+const badDate=()=>{const s=S();return!!(s.start&&s.end&&s.end<s.start)};
+const days=()=>{const s=S(),a=[];if(s.start&&s.end)for(let t=Date.parse(s.start);t<=Date.parse(s.end)&&a.length<400;t+=864e5){const d=new Date(t);if(s.weekend==='포함'||d.getDay()%6)a.push(d)}return a};
+const period=()=>{const d=days();if(!d.length)return S().start&&S().end?'':S().period||'';const a=d[0],b=d[d.length-1],y=a.getFullYear();return`${y}년 ${md(a)}${d.length>1?` ~ ${b.getFullYear()!==y?b.getFullYear()+'년 ':''}${md(b)}`:''} (총 ${d.length}일)`};
 // 입력칸: k는 D 안의 위치
 const get=k=>k.split('.').reduce((o,p)=>o?.[p],D);
 const inp=(k,type='text',val)=>`<input data-k="${k}" type="${type}" value="${h(val??get(k))}">`;
@@ -515,8 +521,11 @@ const F=(t,x)=>`<label>${t}${x}</label>`;
 const table=(head,rows,foot='')=>`<table><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join('')}${foot}</table>`;
 const add=(k,t='+ 줄 추가')=>`<button class="btn" data-add="${k}">${t}</button>`,del=(k,i)=>`<a href="#" data-del="${k}.${i}">✕</a>`;
 const box=x=>`<div class="box no">${x}</div>`;
+const SRC={bath:'상세(간편) 견적',total:'종합 견적',direct:'직접 입력'};
+const srcSel=()=>`<select data-k="sites.${D.cur}.src">${Object.entries(SRC).map(([v,t])=>`<option value="${v}" ${v===S().src?'selected':''}>${t}</option>`).join('')}</select>`;
+const amtNote=()=>{if(!['견적서(상세)','견적서(간편)','견적서(종합)','세부내역','시공계약서'].includes(D.tab))return'';const b=sum(bath()),t=sum(S().total),a=amount(),diff=[b,t].some(x=>x&&x!==a);return`<div style="border:2px solid ${diff?'#b91c1c':'#d3dde7'};border-radius:8px;padding:10px;margin-bottom:8px;background:#fff">${diff?'<b style="color:#b91c1c">⚠ 견적 금액이 서로 다릅니다. 계약서 금액을 확인하세요.</b><br>':''}상세 견적 ${W(b)}원 · 종합 견적 ${W(t)}원 · <b>계약서 금액 ${W(a)}원</b><br>계약금액 기준 ${srcSel()}</div>`};
 const FORM={'견적서(상세)':'견적상세','견적서(간편)':'견적간편','견적서(종합)':'견적종합','세부내역':'세부내역','공사안내문':'안내문','시공계약서':'계약서','자재발주서':'발주서'};
-const doc=()=>{const r=sheet(FORM[D.tab]);return `<div class="no">${r.warn.map(x=>`<p style="color:#b91c1c">⚠ ${x}</p>`).join('')}<button class="btn" onclick="print()">인쇄 (${r.n}페이지)</button><button class="btn" onclick="fit();print()">PDF로 저장</button><button class="btn" onclick="png()">이미지(PNG) 저장</button><button class="btn" onclick="png('jpg')">이미지(JPG) 저장</button><button class="btn" onclick="reset()">직접 수정 되돌리기</button><p>서식의 칸을 누르면 바로 고칠 수 있습니다. 노란 칸은 직접 고친 곳입니다.</p></div><div class="paper">${r.html}</div>`};
+const doc=()=>{const r=sheet(FORM[D.tab]);return `<div class="no">${amtNote()}${badDate()?'<p style="color:#b91c1c">⚠ 종료일이 시작일보다 빠릅니다.</p>':''}${r.warn.map(x=>`<p style="color:#b91c1c">⚠ ${x}</p>`).join('')}<button class="btn" onclick="print()">인쇄 (${r.n}페이지)</button><button class="btn" onclick="fit();print()">PDF로 저장</button><button class="btn" onclick="png()">이미지(PNG) 저장</button><button class="btn" onclick="png('jpg')">이미지(JPG) 저장</button><button class="btn" onclick="reset()">직접 수정 되돌리기</button><p>서식의 칸을 누르면 바로 고칠 수 있습니다. 노란 칸은 직접 고친 곳입니다.</p></div><div class="paper">${r.html}</div>`};
 const fname=()=>D.tab+'_'+(S().cust||'').replace(/[^가-힣\w ]/g,'');
 // A4 한 장(190×277mm)에 맞춤
 function fit(){const list=[...document.querySelectorAll('.pg')].map(g=>{const t=g.firstChild,cols=[...t.querySelectorAll('col')];cols.forEach(c=>c.dataset.w=c.dataset.w||parseFloat(c.style.width));
@@ -537,7 +546,7 @@ const V={
 '홈':()=>box(['견적중','계약완료','시공중','완료'].map(s=>`${s} <b>${D.sites.filter(x=>x.status===s).length}</b>`).join(' · '))+
  `<div class="box">${add('sites','+ 새 현장')}${table(['현장','고객','연락처','공사기간','금액(VAT별도)','상태',''],D.sites.map((x,i)=>{const c=D.cur;D.cur=i;const r=[`<a href="#" data-open="${i}">${h(x.addr||'(새 현장)')}</a>`,h(x.cust),h(x.tel),h(period()),W(amount()),sel(`sites.${i}.status`,['견적중','계약완료','시공중','완료']),del('sites',i)];D.cur=c;return r}))}</div>`,
 '현장 입력':()=>{const p=P()+'.';return`<div class="box"><h3>한 번 입력하면 모든 서식에 반영됩니다</h3>${[['cust','고객 성함'],['tel','연락처'],['caddr','고객 주소'],['addr','시공 주소'],['unit','동/호수'],['work','공사 내용'],['start','시작일','date'],['end','종료일','date'],['time','작업 시간'],['qdate','견적 일자','date'],['cdate','계약 일자','date'],['memo','비고']].map(([k,t,y])=>F(t,inp(p+k,y))).join('')}
- ${F('계약금액 기준 (bath=욕실, total=종합, direct=직접)',sel(p+'src',['bath','total','direct']))}${F('직접 입력 금액',inp(p+'direct','number'))}${F('착수금 비율 (0.5=50%)',inp(p+'dep','number'))}<p>공사기간: ${h(period())} / 계약금액: ${W(amount())}원</p>
+ ${F('계약금액 기준',srcSel())}${F('토·일요일 작업',sel(p+'weekend',['제외','포함'],S().weekend||'제외'))}${F('직접 입력 금액',inp(p+'direct','number'))}${F('착수금 비율 (0.5=50%)',inp(p+'dep','number'))}${badDate()?'<p style="color:#b91c1c"><b>⚠ 종료일이 시작일보다 빠릅니다.</b></p>':''}${S().start&&S().end&&!badDate()&&!days().length?'<p style="color:#b91c1c"><b>⚠ 주말만 선택했습니다. 주말 작업이면 「토·일요일 작업」을 포함으로 바꾸세요.</b></p>':''}<p>공사기간: ${h(period())} / 계약금액: ${W(amount())}원</p>
  ${F('거래처에서 불러오기',`<select id="ven"><option></option>${D.vendors.map((x,i)=>`<option value="${i}">${h(x[0])}</option>`)}</select>`)}</div>`},
 '견적서(상세)':()=>{const p=P()+'.bath',b=bath(),z=zones();return box('<h3>공사 구간</h3>'+z.map((v,i)=>`<span style="display:inline-block;margin:0 10px 8px 0"><input data-zone="${i}" value="${h(v)}" style="width:150px"> <a href="#" data-zdel="${i}">✕</a></span>`).join('')+'<button class="btn" data-zadd="1">+ 구간 추가</button>'+
  `<datalist id="names">${D.items.map(x=>`<option value="${h(x[0])}">`).join('')}</datalist>`+table(['공사 구간','욕실 구성품','모델','수량','단가','공급액','비고 및 사양',''],b.map((r,i)=>{const k=`${p}.${i}.`;return[sel(k+'zone',z),`<input list="names" data-k="${k}name" value="${h(r.name)}">`,inp(k+'model','text',r.model),inp(k+'qty','number',r.qty),inp(k+'price','number',r.price),inp(k+'amt','number',r.amt),inp(k+'spec','text',r.spec),del(p,i)]}))+add(p))+quote()},
@@ -566,7 +575,7 @@ document.onchange=e=>{const t=e.target;
  if(t.dataset.zone!==undefined){renameZone(+t.dataset.zone,t.value);save();setTimeout(draw);return}
  if(t.id==='rs'){t.files[0].text().then(x=>{try{const j=JSON.parse(x);if(!j.sites)throw 0;if(confirm('현재 자료를 백업 내용으로 바꿀까요?')){D=j;save();draw()}}catch(e){alert('백업 파일이 아닙니다')}});return}
  if(t.id==='ven'){const v=D.vendors[t.value];if(v)Object.assign(S(),{cust:v[0],tel:v[1],addr:v[2],caddr:v[2]})}
- else if(t.dataset.k){const p=t.dataset.k.split('.'),k=p.pop(),o=p.length?get(p.join('.')):D;o[k]=t.value;if(k==='name'&&p[2]==='bath'){delete o.qty;delete o.price;delete o.model;delete o.spec;delete o.amt}else if(p[2]==='bath'&&(k==='qty'||k==='price'))delete o.amt;else if(p[2]==='order'&&k==='name'){delete o.cat;delete o.model;delete o.note}}else return;
+ else if(t.dataset.k){const p=t.dataset.k.split('.'),k=p.pop(),o=p.length?get(p.join('.')):D;o[k]=t.value;if((k==='vat'||k==='dep')&&n(t.value)>=1)o[k]=n(t.value)/100;if((k==='start'||k==='end')&&o.start&&o.end&&o.end<o.start)alert('종료일이 시작일보다 빠릅니다. 날짜를 확인해 주세요.');if(k==='name'&&p[2]==='bath'){delete o.qty;delete o.price;delete o.model;delete o.spec;delete o.amt}else if(p[2]==='bath'&&(k==='qty'||k==='price'))delete o.amt;else if(p[2]==='order'&&k==='name'){delete o.cat;delete o.model;delete o.note}}else return;
  save();setTimeout(draw)};
 document.onclick=e=>{const d=e.target.dataset;
  if(d.zadd){let i=1,v;while(zones().includes(v='새 구간 '+i))i++;zones().push(v);save();draw();return}
